@@ -153,8 +153,22 @@ public class ApiController(
         if (string.Equals(os, "android", StringComparison.OrdinalIgnoreCase))
             return Ok(versionManager.GetCurrentVersion(VersionManager.OS.Android));
         if (string.Equals(os, "ios", StringComparison.OrdinalIgnoreCase))
-            return Ok(versionManager.GetCurrentVersion(VersionManager.OS.IOS));
+            return Ok(new VersionDto { VersionName = "0.0.0", DownloadUrl = VersionManager.IosStoreUrl });
+        if (string.Equals(os, "harmony", StringComparison.OrdinalIgnoreCase))
+            return Ok(new VersionDto { VersionName = "0.0.0", DownloadUrl = AppGalleryVersionSource.StoreUrl });
         return BadRequest("Unsupported operating system.");
+    }
+
+    [HttpGet("Store-Version/{os}")]
+    public IActionResult StoreVersion([FromRoute] string os)
+    {
+        var version = os.ToLowerInvariant() switch
+        {
+            "ios" => versionManager.GetCurrentVersion(VersionManager.OS.IOS),
+            "harmony" => versionManager.GetCurrentHarmonyStoreVersion(),
+            _ => null
+        };
+        return string.IsNullOrEmpty(version?.VersionName) ? NotFound() : Ok(version);
     }
 
     [HttpGet("DeepSeekModels")]

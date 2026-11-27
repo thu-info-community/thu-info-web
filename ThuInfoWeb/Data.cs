@@ -179,6 +179,12 @@ public sealed class Data : IDisposable
             .FirstAsync();
     }
 
+    public async Task<HarmonyStoreVersion?> GetHarmonyStoreVersionAsync() =>
+        await _fsql.Select<HarmonyStoreVersion>().Where(x => x.Id == 1).FirstAsync();
+
+    public Task SaveHarmonyStoreVersionAsync(HarmonyStoreVersion version) =>
+        _fsql.InsertOrUpdate<HarmonyStoreVersion>().SetSource(version).ExecuteAffrowsAsync();
+
     public async Task<int> CreateHttpRequestLogAsync(Request r)
     {
         return await _fsql.Insert(r).ExecuteAffrowsAsync();

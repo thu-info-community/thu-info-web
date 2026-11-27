@@ -361,6 +361,13 @@ public class HomeController(
     [Route("Home/CheckUpdate/{os}")]
     public async Task<IActionResult> CheckUpdate([FromRoute] string os)
     {
+        if (string.Equals(os, "harmony", StringComparison.OrdinalIgnoreCase))
+        {
+            TempData["HarmonyVersionCheckSucceeded"] =
+                await versionManager.RefreshHarmonyVersionAsync(HttpContext.RequestAborted);
+            return RedirectToAction(nameof(Index));
+        }
+
         var target = string.Equals(os, "android", StringComparison.OrdinalIgnoreCase)
             ? VersionManager.OS.Android
             : string.Equals(os, "ios", StringComparison.OrdinalIgnoreCase)

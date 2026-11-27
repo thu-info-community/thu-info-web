@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Hosting;
+using ThuInfoWeb.DBModels;
 using ThuInfoWeb.Dtos;
 using Version = ThuInfoWeb.DBModels.Version;
 
@@ -12,7 +13,8 @@ public sealed class VersionManager(
     Data data,
     IConfiguration configuration,
     IWebHostEnvironment environment,
-    IHttpClientFactory httpClientFactory) : IHostedService
+    IHttpClientFactory httpClientFactory,
+    AppGalleryVersionSource appGallery) : IHostedService
 {
     private const string ApkPublicBaseUrl = "https://app.cs.tsinghua.edu.cn/apk/";
     private const string InternalAndroidVersionUrl = "https://stu.cs.tsinghua.edu.cn/thuinfo/version/android";
@@ -20,6 +22,7 @@ public sealed class VersionManager(
     private const string GithubLatestReleaseUrl =
         "https://api.github.com/repos/thu-info-community/thu-info-app/releases/latest";
     private const string AppStoreLookupUrl = "https://itunes.apple.com/lookup?id=1533968428";
+    internal const string IosStoreUrl = "https://apps.apple.com/cn/app/thu-info/id1533968428";
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -37,6 +40,7 @@ public sealed class VersionManager(
     private readonly Lock _stateLock = new();
     private Version _currentVersionOfAndroid = new();
     private Version _currentVersionOfIos = new();
+    private HarmonyStoreVersion? _currentHarmonyStoreVersion;
     private bool _isRunning;
 
     public bool IsRunning
@@ -64,6 +68,10 @@ public sealed class VersionManager(
                 _currentVersionOfAndroid = versions[0] ?? new Version();
                 _currentVersionOfIos = versions[1] ?? new Version();
             }
+
+            var harmonyVersion = await _data.GetHarmonyStoreVersionAsync();
+            lock (_stateLock)
+                _currentHarmonyStoreVersion = harmonyVersion;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -95,7 +103,7 @@ public sealed class VersionManager(
             OS.IOS => new VersionDto
             {
                 CreatedTime = version.CreatedTime,
-                DownloadUrl = "https://apps.apple.com/cn/app/thu-info/id1533968428",
+                DownloadUrl = IosStoreUrl,
                 ReleaseNote = version.ReleaseNote,
                 VersionName = version.VersionName
             },
@@ -103,14 +111,61 @@ public sealed class VersionManager(
         };
     }
 
-    public async Task CheckUpdateAsync(OS os, CancellationToken cancellationToken = default)
+    public VersionDto? GetCurrentHarmonyStoreVersion()
     {
         lock (_stateLock)
         {
-            if (_isRunning)
-                return;
-            _isRunning = true;
+            if (_currentHarmonyStoreVersion is not { } version)
+                return null;
+
+            return new VersionDto
+            {
+                CreatedTime = DateTime.SpecifyKind(version.CheckedAt, DateTimeKind.Utc),
+                DownloadUrl = AppGalleryVersionSource.StoreUrl,
+                VersionName = version.VersionName,
+                VersionCode = version.VersionCode
+            };
         }
+    }
+
+    public async Task<bool> RefreshHarmonyVersionAsync(CancellationToken cancellationToken)
+    {
+        if (!TryStartUpdate())
+            return false;
+
+        const string os = "HarmonyOS";
+        try
+        {
+            ApplicationLog.VersionCheckStarted(_logger, os, GetCurrentHarmonyStoreVersion()?.VersionName ?? "");
+            var version = await appGallery.GetVersionAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            await _data.SaveHarmonyStoreVersionAsync(version);
+            lock (_stateLock)
+                _currentHarmonyStoreVersion = version;
+            ApplicationLog.VersionFound(_logger, os, version.VersionName);
+            return true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            ApplicationLog.VersionCheckCanceled(_logger, os);
+            return false;
+        }
+        catch (Exception ex)
+        {
+            ApplicationLog.VersionCheckFailed(_logger, ex, os);
+            return false;
+        }
+        finally
+        {
+            lock (_stateLock)
+                _isRunning = false;
+        }
+    }
+
+    public async Task CheckUpdateAsync(OS os, CancellationToken cancellationToken = default)
+    {
+        if (!TryStartUpdate())
+            return;
 
         var osName = os == OS.Android ? "Android" : "iOS";
         try
@@ -167,6 +222,17 @@ public sealed class VersionManager(
 
             lock (_stateLock)
                 _isRunning = false;
+        }
+    }
+
+    private bool TryStartUpdate()
+    {
+        lock (_stateLock)
+        {
+            if (_isRunning)
+                return false;
+            _isRunning = true;
+            return true;
         }
     }
 

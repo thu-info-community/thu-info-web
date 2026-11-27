@@ -17,6 +17,20 @@
                     <p class="card-text">@VersionManager.GetCurrentVersion(VersionManager.OS.Android).VersionName</p>
                     <h6 class="card-subtitle mb-2 text-muted">iOS</h6>
                     <p class="card-text">@VersionManager.GetCurrentVersion(VersionManager.OS.IOS).VersionName</p>
+                    <h6 class="card-subtitle mb-2 text-muted">HarmonyOS</h6>
+                    @if (VersionManager.GetCurrentHarmonyStoreVersion() is { } harmony)
+                    {
+                        <p class="card-text">@harmony.VersionName（构建 @harmony.VersionCode）</p>
+                        <p class="card-text">核验时间 @harmony.CreatedTime.ToString("yyyy-MM-dd HH:mm") UTC</p>
+                    }
+                    else
+                    {
+                        <p class="card-text">尚未同步</p>
+                    }
+                    @if (TempData["HarmonyVersionCheckSucceeded"] is bool succeeded)
+                    {
+                        <p class="card-text" role="status">@(succeeded ? "已同步 HarmonyOS 上架版本。" : "HarmonyOS 版本检查失败，请稍后重试。")</p>
+                    }
                     <h6 class="card-subtitle mb-2 text-muted">版本检查运行状态</h6>
                     @if (VersionManager.IsRunning)
                     {
@@ -31,6 +45,9 @@
                     </form>
                     <form id="check-ios" asp-action="CheckUpdate" asp-route-os="iOS" method="post" class="d-inline">
                         <button type="button" onclick="checkupdate('check-ios')" class="btn btn-link card-link">检查iOS版本</button>
+                    </form>
+                    <form id="check-harmony" asp-action="CheckUpdate" asp-route-os="harmony" method="post" class="d-inline">
+                        <button type="button" onclick="checkupdate('check-harmony')" class="btn btn-link card-link">检查 HarmonyOS 版本</button>
                     </form>
                 </div>
             </div>

@@ -1,4 +1,6 @@
-﻿namespace ThuInfoWeb.Dtos;
+﻿using System.Text.Json.Serialization;
+
+namespace ThuInfoWeb.Dtos;
 
 public class VersionDto
 {
@@ -9,4 +11,7 @@ public class VersionDto
     public DateTime CreatedTime { get; set; }
 
     public string DownloadUrl { get; set; } = string.Empty;
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? VersionCode { get; set; }
 }

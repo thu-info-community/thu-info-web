@@ -22,6 +22,11 @@ builder.Services.AddHttpClient("version-manager", client =>
 {
     client.DefaultRequestHeaders.Add("User-Agent", "THUInfoWeb/1.0");
 });
+builder.Services.AddHttpClient<AppGalleryVersionSource>(client =>
+{
+    client.BaseAddress = new Uri("https://web-drcn.hispace.dbankcloud.com/edge/");
+    client.Timeout = TimeSpan.FromSeconds(12);
+}).RedactLoggedHeaders(["Interface-Code", "Identity-Id", "Net-Msg-Id"]);
 builder.Services.AddHttpClient("feedback-notice", client =>
 {
     client.DefaultRequestHeaders.Add("User-Agent", "THUInfoWeb/1.0");
