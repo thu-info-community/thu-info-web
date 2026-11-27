@@ -20,8 +20,7 @@
                     <h6 class="card-subtitle mb-2 text-muted">HarmonyOS</h6>
                     @if (VersionManager.GetCurrentHarmonyStoreVersion() is { } harmony)
                     {
-                        <p class="card-text">@harmony.VersionName（构建 @harmony.VersionCode）</p>
-                        <p class="card-text">核验时间 @harmony.CreatedTime.ToString("yyyy-MM-dd HH:mm") UTC</p>
+                        <p class="card-text">@harmony.VersionName</p>
                     }
                     else
                     {
